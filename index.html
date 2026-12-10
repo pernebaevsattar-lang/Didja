@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>*,*::before,*::after{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Твоя планета Галактики</title>
+<meta name="claude:search" content="Космический сайт-гадалка: вводишь номер телефона и узнаёшь, какая ты экзопланета Млечного Пути и какой у тебя по ней характер. Тёмный звёздный фон, светящаяся планета, карточка с фактами и чертами характера. Похоже на гороскоп, только про реальные экзопланеты.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Manrope:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one centered column over a live starfield; hero → form → planet card; owner panel slides over */
+:root{
+  --void:#070814; --deep:#0e1030; --ink:#eef0ff; --dim:#9aa0d0; --line:#2a2e66;
+  --nova:#8fe3ff; --flare:#ffb86b; --danger:#ff7b9c;
+  --display:"Unbounded","Trebuchet MS",system-ui,sans-serif;
+  --body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+html,body{min-height:100%}
+body{background:var(--void);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;overflow-x:hidden}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.wrap{position:relative;z-index:1;max-width:760px;margin:0 auto;padding-block:40px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:32px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--nova)}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(30px,7vw,54px);line-height:1.05;margin:8px 0 12px;text-wrap:balance}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--nova),var(--flare));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--dim);max-width:58ch;margin:0}
+form{display:flex;flex-direction:column;gap:10px;background:color-mix(in oklab,var(--deep) 80%,transparent);border:1px solid var(--line);border-radius:18px;padding:20px;backdrop-filter:blur(6px)}
+label{font-weight:700}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input{flex:1 1 220px;min-width:0;font-family:var(--mono);font-size:20px;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--void);color:var(--ink);letter-spacing:.04em}
+input:focus{outline:2px solid var(--nova);outline-offset:2px}
+button{font-family:var(--display);font-weight:600;font-size:15px;border:0;border-radius:12px;padding:14px 22px;cursor:pointer;color:var(--void);background:linear-gradient(90deg,var(--nova),var(--flare))}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-size:13px;padding:10px 14px}
+.note{font-size:13px;color:var(--dim)}
+.err{color:var(--danger);font-size:14px;min-height:1em}
+.card{display:grid;grid-template-columns:200px 1fr;gap:28px;align-items:center;background:color-mix(in oklab,var(--deep) 85%,transparent);border:1px solid var(--line);border-radius:22px;padding:28px}
+.card>*{min-width:0}
+.orb{width:200px;max-width:100%;aspect-ratio:1;border-radius:50%;position:relative;animation:spin 18s linear infinite}
+.orb{box-shadow:0 0 70px 8px var(--glow,#8fe3ff55), inset -18px -18px 40px rgba(0,0,0,.45)}
+@keyframes spin{to{background-position:200% 0}}
+.pname{font-family:var(--display);font-weight:800;font-size:clamp(24px,5vw,34px);margin:4px 0 6px;line-height:1.1}
+.meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-family:var(--mono);font-size:12px;color:var(--dim);margin-bottom:14px}
+.meta b{color:var(--ink);font-weight:600}
+.fact{margin:0 0 14px;color:var(--dim)}
+.char{margin:0 0 14px;font-size:17px}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tag{font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--void)}
+.reveal{animation:rise .7s ease both}
+@keyframes rise{from{opacity:.2;transform:translateY(14px)}to{opacity:1;transform:none}}
+.foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;color:var(--dim);font-size:12px;font-family:var(--mono)}
+/* owner panel */
+.panel{position:fixed;inset:0;z-index:5;background:color-mix(in oklab,var(--void) 92%,transparent);backdrop-filter:blur(8px);overflow:auto;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.panel .in{max-width:860px;margin:0 auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.phead h2{font-family:var(--display);font-size:24px;margin:0}
+.stats{display:flex;gap:12px;flex-wrap:wrap}
+.stat{border:1px solid var(--line);border-radius:14px;padding:12px 16px;background:var(--deep)}
+.stat b{display:block;font-family:var(--display);font-size:24px}
+.stat span{font-size:12px;color:var(--dim)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);background:var(--deep)}
+td.ph{font-family:var(--mono)}
+tr:last-child td{border-bottom:0}
+.empty{padding:24px;color:var(--dim);text-align:center}
+@media (max-width:600px){.card{grid-template-columns:1fr;justify-items:center;text-align:center}.meta,.tags{justify-content:center}.orb{width:160px}}
+@media (prefers-reduced-motion:reduce){.orb,.reveal{animation:none}}
+</style>
+
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<main class="wrap">
+  <header>
+    <div class="eyebrow">Млечный Путь · 100–400 млрд звёзд</div>
+    <h1>Какая ты <em>планета</em> нашей Галактики?</h1>
+    <p class="lead">Не Марс и не Юпитер. Вокруг других звёзд Млечного Пути уже открыто больше 5000 планет. Введи номер телефона, и звёзды подберут ту, что совпадает с твоим характером.</p>
+  </header>
+
+  <form id="f" autocomplete="off">
+    <label for="phone">Номер телефона</label>
+    <div class="row">
+      <input id="phone" type="tel" inputmode="tel" placeholder="+7 700 123 45 67" maxlength="20">
+      <button type="submit" id="go">Узнать планету</button>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note">Номер сохраняется на этом сайте, и его видит автор сайта.</p>
+  </form>
+
+  <section id="result" aria-live="polite"></section>
+
+  <div class="foot">
+    <span>Все планеты настоящие, факты из каталогов NASA</span>
+    <button class="ghost" id="openPanel" hidden>Моя панель</button>
+  </div>
+</main>
+
+<div class="panel" id="panel" hidden>
+  <div class="in">
+    <div class="phead">
+      <h2>Панель автора</h2>
+      <div class="row" style="flex:0 0 auto">
+        <button class="ghost" id="copyAll">Скопировать номера</button>
+        <button class="ghost" id="closePanel">Закрыть</button>
+      </div>
+    </div>
+    <p class="note">Видна только тебе. Здесь все номера, которые вводили люди, новые появляются сразу.</p>
+    <div class="stats">
+      <div class="stat"><b id="sTotal">0</b><span>всего вводов</span></div>
+      <div class="stat"><b id="sUnique">0</b><span>разных номеров</span></div>
+      <div class="stat"><b id="sTop">—</b><span>частая планета</span></div>
+    </div>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Когда</th><th>Номер</th><th>Планета</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="3" class="empty">Пока никто не вводил номер. Первый ввод появится здесь.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const PLANETS = [
+ {n:"Kepler-452b",ly:"1 800",c:"Лебедь",col:["#7fd18b","#2f7a5a","#0d2a26"],
+  fact:"«Двоюродная сестра Земли»: чуть больше нашей планеты и кружит вокруг звезды, очень похожей на Солнце.",
+  ch:"Ты тот, с кем уютно. Рядом с тобой люди чувствуют себя как дома, а друзья тянутся к тебе сами.",t:["Надёжный","Тёплый","Душа компании"]},
+ {n:"Проксима Центавра b",ly:"4,2",c:"Центавр",col:["#ffb08a","#b4523a","#3a140e"],
+  fact:"Ближайшая к нам планета за пределами Солнечной системы. Её красная звезда иногда выдаёт мощные вспышки.",
+  ch:"Ты всегда рядом, когда нужен. Верный друг, но если тебя задеть, вспыхнешь так, что все запомнят.",t:["Верный","Вспыльчивый","Близкий"]},
+ {n:"TRAPPIST-1e",ly:"40",c:"Водолей",col:["#ffd0a0","#c57a4a","#2c1a2e"],
+  fact:"Одна из семи планет одной звезды. С её поверхности соседние планеты были бы видны крупнее Луны.",
+  ch:"Ты командный игрок. Лучше всего раскрываешься в компании и умеешь держать вместе всю свою «семёрку».",t:["Командный","Общительный","Дружелюбный"]},
+ {n:"55 Рака e",ly:"41",c:"Рак",col:["#e9f4ff","#8aa9d6","#1d2a4a"],
+  fact:"Раскалённая суперземля, в недрах которой, по одной из гипотез, может быть очень много углерода, вплоть до алмаза.",
+  ch:"Ты знаешь себе цену. Под давлением не ломаешься, а становишься только твёрже и ярче.",t:["Стойкий","Ценный","Уверенный"]},
+ {n:"HD 189733 b",ly:"64",c:"Лисичка",col:["#9fd4ff","#2f6fd6","#0b1a4a"],
+  fact:"Ярко-синяя снаружи, но на ней дуют ветры около 8000 км/ч и, возможно, идут дожди из стекла.",
+  ch:"Снаружи ты красивый и спокойный, а внутри буря. Остёр на язык, но за это тебя и любят.",t:["Яркий","Острый","Свободный"]},
+ {n:"WASP-12b",ly:"1 400",c:"Возничий",col:["#ffcf6b","#e0762b","#3a1606"],
+  fact:"Звезда притягивает её так сильно, что планета вытянулась в форму яйца и постепенно теряет вещество.",
+  ch:"Ты щедрый и отдаёшь другим всё, что есть. Главное, не забывай оставлять немного тепла и для себя.",t:["Щедрый","Заботливый","Открытый"]},
+ {n:"Kepler-16b",ly:"245",c:"Лебедь",col:["#e8d2a6","#a3855a","#2e2416"],
+  fact:"Вращается сразу вокруг двух звёзд, поэтому на её небе два солнца, как на Татуине.",
+  ch:"Ты видишь обе стороны любой истории. Дипломат, которого зовут, когда двое не могут договориться.",t:["Дипломат","Мудрый","Гибкий"]},
+ {n:"KELT-9b",ly:"670",c:"Лебедь",col:["#fff2b0","#ff8a3d","#5a0e0e"],
+  fact:"Самая горячая из известных планет: на дневной стороне больше 4000 °C, горячее многих звёзд.",
+  ch:"Ты чистая энергия. Загораешься идеями мгновенно и заряжаешь всех вокруг своим огнём.",t:["Энергичный","Страстный","Лидер"]},
+ {n:"Kepler-186f",ly:"580",c:"Лебедь",col:["#b8e6a0","#4f8f6a","#14263a"],
+  fact:"Первая найденная планета размером с Землю в зоне, где может быть жидкая вода.",
+  ch:"Ты первопроходец. Делаешь то, на что другие не решались, и показываешь, что это возможно.",t:["Смелый","Первый","Любопытный"]},
+ {n:"Осирис (HD 209458 b)",ly:"157",c:"Пегас",col:["#d6c2ff","#7a5ad6","#1e1240"],
+  fact:"Теряет атмосферу, и за ней тянется хвост газа, как у кометы.",
+  ch:"Где бы ты ни был, после тебя остаётся след. Люди долго вспоминают встречу с тобой.",t:["Запоминающийся","Яркий","Харизматичный"]},
+ {n:"Полтергейст (PSR B1257+12 c)",ly:"2 300",c:"Дева",col:["#c9c9ff","#5e5ea8","#12122e"],
+  fact:"Одна из самых первых открытых экзопланет. Кружит вокруг пульсара, останка взорвавшейся звезды.",
+  ch:"Ты прошёл через многое и стал только сильнее. В тебе есть загадка, которую не каждый разгадает.",t:["Загадочный","Сильный","Стойкий"]},
+ {n:"WASP-76b",ly:"640",c:"Рыбы",col:["#ffc8a8","#b85c3a","#2a0e12"],
+  fact:"Днём там так жарко, что железо испаряется, а на ночной стороне, по данным учёных, идут железные дожди.",
+  ch:"У тебя железный характер. Если ты что-то решил, тебя не сдвинуть, и это твоя суперсила.",t:["Упорный","Решительный","Сильный"]},
+ {n:"TOI-700 d",ly:"100",c:"Золотая Рыба",col:["#bfe8ff","#4a8fbf","#0f2236"],
+  fact:"Планета размером с Землю в зоне жизни у спокойной красной звезды, без сильных вспышек.",
+  ch:"Ты само спокойствие. Рядом с тобой другие перестают паниковать и начинают думать.",t:["Спокойный","Рассудительный","Мягкий"]},
+ {n:"K2-18b",ly:"124",c:"Лев",col:["#a8f0e8","#2f9a9a","#0b2a36"],
+  fact:"В её атмосфере нашли водяной пар и метан. Возможно, под ней скрыт целый океан.",
+  ch:"Ты мечтатель с глубокой душой. Снаружи видно малое, а внутри у тебя целый океан мыслей.",t:["Мечтатель","Глубокий","Творческий"]},
+ {n:"GJ 1214 b",ly:"48",c:"Змееносец",col:["#e0dccf","#9a947e","#2a2820"],
+  fact:"Окутана плотной дымкой, сквозь которую телескопы почти ничего не видят.",
+  ch:"Ты интроверт и не раскрываешься первому встречному. Но тем, кого подпустишь, повезло.",t:["Интроверт","Загадочный","Преданный"]},
+ {n:"Kepler-22b",ly:"640",c:"Лебедь",col:["#9ad8ff","#2b78c4","#0a1e3e"],
+  fact:"Возможно, мир-океан, целиком покрытый водой, без единого материка.",
+  ch:"Ты свободный дух. Не любишь рамки и идёшь туда, куда зовёт тебя волна.",t:["Свободный","Лёгкий","Открытый"]},
+ {n:"Глизе 436 b",ly:"33",c:"Лев",col:["#cfe6ff","#6f8fd0","#2a1438"],
+  fact:"«Горящий лёд»: вода там находится в странной горячей твёрдой форме из-за огромного давления.",
+  ch:"Ты полон противоречий. Снаружи кажешься холодным, а внутри горишь сильнее всех.",t:["Сложный","Интересный","Горячий"]},
+ {n:"TrES-2b",ly:"750",c:"Дракон",col:["#4a3a5a","#1e1626","#050308"],
+  fact:"Самая тёмная из известных планет: отражает меньше 1% света, темнее угля.",
+  ch:"Ты тихий, но очень сильный. Не нужно светиться, чтобы все чувствовали твоё присутствие.",t:["Тихий","Таинственный","Глубокий"]},
+ {n:"HD 80606 b",ly:"190",c:"Большая Медведица",col:["#ffd9a8","#d46a5a","#2a1030"],
+  fact:"Летает по сильно вытянутой орбите: за несколько часов нагревается на сотни градусов, а потом снова остывает.",
+  ch:"С тобой не соскучишься. Твоё настроение меняется быстро, но ты всегда живёшь на полную.",t:["Эмоциональный","Авантюрист","Живой"]},
+ {n:"LHS 1140 b",ly:"49",c:"Кит",col:["#d8e8f0","#7a9cb0","#1a2a36"],
+  fact:"Плотная скалистая суперземля, на которой может быть лёд или даже океан.",
+  ch:"Ты основательный. Сначала думаешь, потом делаешь, и на тебя можно опереться в любой ситуации.",t:["Основательный","Умный","Надёжный"]}
+];
+
+const digitsOf = s => (s||"").replace(/\D/g,"");
+function pick(digits){
+  let h = 2166136261;
+  for (const ch of digits){ h ^= ch.charCodeAt(0); h = Math.imul(h,16777619); }
+  return Math.abs(h) % PLANETS.length;
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+function orbStyle(p){
+  const [a,b,c]=p.col;
+  return `background:radial-gradient(circle at 32% 30%, ${a} 0%, ${b} 45%, ${c} 85%), repeating-linear-gradient(100deg, transparent 0 18px, ${a}22 18px 30px);background-size:100% 100%,200% 100%;background-blend-mode:overlay;--glow:${b}66`;
+}
+
+function show(p){
+  const r=document.getElementById("result");
+  r.innerHTML=`<article class="card reveal">
+    <div class="orb" style="${orbStyle(p)}" aria-hidden="true"></div>
+    <div>
+      <div class="eyebrow">Твоя планета</div>
+      <div class="pname">${esc(p.n)}</div>
+      <div class="meta"><span>расстояние <b>${esc(p.ly)} св. лет</b></span><span>созвездие <b>${esc(p.c)}</b></span></div>
+      <p class="fact">${esc(p.fact)}</p>
+      <p class="char"><b>Твой характер.</b> ${esc(p.ch)}</p>
+      <div class="tags">${p.t.map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</div>
+    </div></article>`;
+}
+
+/* ---------- storage ---------- */
+let db=null, user=null, myId=null;
+const ready=(async()=>{
+  try{
+    if(!window.claude?.use) return;
+    [db,user]=await Promise.all([claude.use("db"),claude.use("user")]);
+    if(user) myId=await user.id();
+    if(user && await user.isOwner()) document.getElementById("openPanel").hidden=false;
+  }catch(e){}
+})();
+
+let saveChain=Promise.resolve();
+function save(phone,planet){
+  saveChain=saveChain.then(async()=>{
+    await ready;
+    if(!db||!myId) return;
+    const ref=db.doc("entries/"+myId);
+    const snap=await ref.get();
+    const items=snap.exists?[...(snap.data().items||[])]:[];
+    items.push({phone,planet,at:Date.now()});
+    await ref.set({items:items.slice(-500)});
+  }).catch(()=>{});
+}
+
+document.getElementById("f").addEventListener("submit",e=>{
+  e.preventDefault();
+  const raw=document.getElementById("phone").value.trim();
+  const d=digitsOf(raw);
+  const err=document.getElementById("err");
+  if(d.length<7||d.length>15){err.textContent="Введи номер полностью: от 7 до 15 цифр.";return}
+  err.textContent="";
+  const p=PLANETS[pick(d)];
+  show(p);
+  save(raw,p.n);
+});
+
+/* ---------- owner panel ---------- */
+let unsub=null, allRows=[];
+const panel=document.getElementById("panel");
+document.getElementById("openPanel").onclick=async()=>{
+  panel.hidden=false;
+  if(unsub||!db) return;
+  unsub=db.collection("entries").onSnapshot(qs=>{
+    const rows=[];
+    qs.docs.forEach(d=>((d.data()||{}).items||[]).forEach(it=>rows.push(it)));
+    rows.sort((a,b)=>(b.at||0)-(a.at||0));
+    allRows=rows; renderRows();
+  },()=>{});
+};
+document.getElementById("closePanel").onclick=()=>{panel.hidden=true};
+function renderRows(){
+  const tb=document.getElementById("rows");
+  document.getElementById("sTotal").textContent=allRows.length;
+  document.getElementById("sUnique").textContent=new Set(allRows.map(r=>digitsOf(r.phone))).size;
+  const cnt={}; allRows.forEach(r=>cnt[r.planet]=(cnt[r.planet]||0)+1);
+  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById("sTop").textContent=top?top[0].split(" (")[0]:"—";
+  if(!allRows.length){tb.innerHTML='<tr><td colspan="3" class="empty">Пока никто не вводил номер. Первый ввод появится здесь.</td></tr>';return}
+  const fmt=new Intl.DateTimeFormat("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  tb.innerHTML=allRows.map(r=>`<tr><td>${esc(fmt.format(new Date(r.at||0)))}</td><td class="ph">${esc(r.phone)}</td><td>${esc(r.planet)}</td></tr>`).join("");
+}
+document.getElementById("copyAll").onclick=async e=>{
+  const txt=[...new Set(allRows.map(r=>r.phone))].join("\n");
+  try{await navigator.clipboard.writeText(txt);e.target.textContent="Скопировано"}catch(_){e.target.textContent="Не получилось"}
+  setTimeout(()=>e.target.textContent="Скопировать номера",1600);
+};
+
+/* ---------- starfield ---------- */
+(()=>{
+  const cv=document.getElementById("sky"),cx=cv.getContext("2d");
+  let W,H,stars=[];
+  const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function size(){
+    const dpr=Math.min(devicePixelRatio||1,2);
+    W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+    stars=Array.from({length:Math.round(W*H/2600)},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.3+.2,p:Math.random()*6.28,s:Math.random()*.02+.004}));
+  }
+  function draw(t){
+    cx.clearRect(0,0,W,H);
+    const g=cx.createLinearGradient(0,H*.9,W,H*.1);
+    g.addColorStop(0,"rgba(80,60,180,0)");g.addColorStop(.5,"rgba(120,100,230,.13)");g.addColorStop(1,"rgba(80,60,180,0)");
+    cx.fillStyle=g;cx.fillRect(0,0,W,H);
+    for(const s of stars){
+      const a=.35+.65*Math.abs(Math.sin(s.p+t*s.s*.06));
+      cx.globalAlpha=a;cx.fillStyle="#e8ecff";cx.beginPath();cx.arc(s.x,s.y,s.r,0,6.283);cx.fill();
+    }
+    cx.globalAlpha=1;
+    if(!still) requestAnimationFrame(draw);
+  }
+  size();addEventListener("resize",size);requestAnimationFrame(draw);
+})();
+
+/* example on first load so the page isn't empty */
+show(PLANETS[pick("77001234567")]);
+document.querySelector("#result .eyebrow").textContent="Пример";
+</script>
+
+</body>
+</html>
+```[cite: 1]
